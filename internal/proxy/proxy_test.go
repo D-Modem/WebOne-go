@@ -37,7 +37,7 @@ func startServer(t *testing.T, conf string) (*Server, string) {
 	cfg := config.New()
 	cfg.Vars.Set("WOVer", Version)
 	cfg.Vars.Set("WOSystem", "test")
-	cfg.LoadContent([]byte("[Server]\nUpperProxy=no\nSearchInArchive=no\nContentDirectory="+dir+"\n"+conf), "test.conf")
+	cfg.LoadContent([]byte("[Server]\nUpperProxy=no\nSearchInArchive=no\nAllowLocalDestinations=yes\nContentDirectory="+dir+"\n"+conf), "test.conf")
 	if err := cfg.Process(); err != nil {
 		t.Fatal(err)
 	}
@@ -234,7 +234,7 @@ func TestPassThrough(t *testing.T) {
 			c.Close()
 		}
 	}()
-	addr, _ := startProxy(t, "[ConnectPassThrough]\n127\\.0\\.0\\.1\n")
+	addr, _ := startProxy(t, "[SecureProxy]\nConnectPorts=*\n[ConnectPassThrough]\n127\\.0\\.0\\.1\n")
 	c, err := net.Dial("tcp", addr)
 	if err != nil {
 		t.Fatal(err)

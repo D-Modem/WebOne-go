@@ -277,7 +277,7 @@ func (t *transit) sendInternalContent(id, args string, status int) bool {
 		sub.Set("ClientIP", t.req.Remote.String())
 		text := string(data)
 		text = strings.TrimPrefix(text, "\uFEFF")
-		text = t.cfg.Expand(text, sub)
+		text = t.cfg.ExpandRuntime(text, sub)
 		t.sendBytes(status, mime, t.outEnc().Encode(text))
 		return true
 	}

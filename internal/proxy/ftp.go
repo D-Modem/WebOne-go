@@ -507,7 +507,7 @@ func (t *transit) ftpResult(args url.Values, id int) *infoPage {
 			return p
 		}
 		data.SetReadDeadline(time.Now().Add(2 * time.Minute))
-		list, _ := io.ReadAll(data)
+		list, _, _ := readLimited(data, t.cfg.MaxBodySize)
 		c.closeData()
 		c.reply()
 		var entries []ftpEntry

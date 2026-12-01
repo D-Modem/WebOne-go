@@ -50,8 +50,20 @@ func (h *Header) Has(k string) bool {
 	return false
 }
 
-// Add appends a header line.
-func (h *Header) Add(k, v string) { h.kv = append(h.kv, hkv{k, v}) }
+// headerCleaner removes the characters that would end a header line.
+var headerCleaner = strings.NewReplacer("\r", "", "\n", "", "\x00", "")
+
+// cleanHeader removes CR, LF and NUL from a header name or value, so that
+// text from a client or a server cannot add header lines.
+func cleanHeader(s string) string {
+	if !strings.ContainsAny(s, "\r\n\x00") {
+		return s
+	}
+	return headerCleaner.Replace(s)
+}
+
+// Add appends a header line. CR, LF and NUL are removed from k and v.
+func (h *Header) Add(k, v string) { h.kv = append(h.kv, hkv{cleanHeader(k), cleanHeader(v)}) }
 
 // AddLine appends a "Name: value" line.
 func (h *Header) AddLine(line string) {
@@ -66,7 +78,7 @@ func (h *Header) AddLine(line string) {
 func (h *Header) Set(k, v string) {
 	for i, e := range h.kv {
 		if strings.EqualFold(e.k, k) {
-			h.kv[i].v = v
+			h.kv[i].v = cleanHeader(v)
 			h.delFrom(k, i+1)
 			return
 		}
@@ -111,7 +123,7 @@ func (h *Header) Each(fn func(k, v string)) {
 // Map replaces each value with fn's.
 func (h *Header) Map(fn func(k, v string) string) {
 	for i, e := range h.kv {
-		h.kv[i].v = fn(e.k, e.v)
+		h.kv[i].v = cleanHeader(fn(e.k, e.v))
 	}
 }
 

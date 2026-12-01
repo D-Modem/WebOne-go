@@ -170,7 +170,7 @@ func (w *Response) SendHeaders(version string) error {
 		// no length and no chunks: the end of the body is the end of the connection
 		w.KeepAlive = false
 	}
-	msg := w.StatusMessage
+	msg := cleanHeader(w.StatusMessage)
 	if msg == "" {
 		msg = statusText[w.Status]
 	}

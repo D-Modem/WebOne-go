@@ -128,7 +128,7 @@ func TestConnectGRPC(t *testing.T) {
 func TestNonHttpTunnelALPN(t *testing.T) {
 	up := grpcLike(t)
 	upAddr := up.Listener.Addr().String()
-	addr, _ := startProxy(t, "ValidateCertificates=no\nAllowNonHttpsCONNECT=yes\n[SecureProxy]\nSslHashAlgorithm=SHA256\n[NonHttpSslServers]\n127.0.0.1\n")
+	addr, _ := startProxy(t, "ValidateCertificates=no\nAllowNonHttpsCONNECT=yes\n[SecureProxy]\nConnectPorts=*\nSslHashAlgorithm=SHA256\n[NonHttpSslServers]\n127.0.0.1\n")
 	tr := &http2.Transport{
 		DialTLSContext: func(ctx context.Context, network, _ string, _ *tls.Config) (net.Conn, error) {
 			c, err := net.Dial("tcp", addr)

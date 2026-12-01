@@ -5,10 +5,12 @@ import (
 	"net"
 	"net/http"
 	"net/http/httputil"
+	"net/url"
 	"slices"
 	"strings"
 	"time"
 
+	"github.com/D-Modem/webone-go/internal/config"
 	"github.com/D-Modem/webone-go/internal/logx"
 	"golang.org/x/net/http2"
 )
@@ -91,8 +93,9 @@ func (s *Server) h2Handler(target string) http.Handler {
 			kind = "gRPC"
 		}
 		log.Printf(">[%s] %s %s (%s %s)", target, r.Method, u, kind, r.RemoteAddr)
-		if containsAny(u, s.cfg.UrlBlackList) ||
-			(len(s.cfg.UrlWhiteList) > 0 && !containsAny(u, s.cfg.UrlWhiteList)) {
+		pu, perr := url.Parse(u)
+		if perr != nil || config.HostListed(pu, s.cfg.UrlBlackList) ||
+			(len(s.cfg.UrlWhiteList) > 0 && !config.HostListed(pu, s.cfg.UrlWhiteList)) {
 			log.Printf("<Blocked by URL list.")
 			http.Error(w, "WebOne: this URL is not allowed.", http.StatusForbidden)
 			return

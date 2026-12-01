@@ -234,11 +234,7 @@ func run(argv []string) int {
 		srv.Stop()
 	}()
 
-	addr := net.JoinHostPort("", strconv.Itoa(cfg.Port))
-	if cfg.IP != nil {
-		addr = net.JoinHostPort(cfg.IP.String(), strconv.Itoa(cfg.Port))
-	}
-	ln, err := net.Listen("tcp", addr)
+	ln, err := net.Listen("tcp", cfg.ListenAddr())
 	if err != nil {
 		logx.Server(true, "Cannot start server: %v", err)
 		if errors.Is(err, syscall.EACCES) && runtime.GOOS != "windows" {
@@ -248,7 +244,7 @@ func run(argv []string) int {
 		logx.Close()
 		return 1
 	}
-	logx.Server(true, "Listening for HTTP 1.x on port %d.", cfg.Port)
+	logx.Server(true, "Listening for HTTP 1.x on %s.", ln.Addr())
 	if err := srv.Serve(ln); err != nil {
 		logx.Server(true, "Server stopped: %v", err)
 		logx.Close()

@@ -28,6 +28,7 @@ type h3up struct {
 	client   *http.Client
 	tr       *http3.Transport
 	resolver *net.Resolver
+	guard    *destGuard // refuses local addresses; nil permits all
 
 	sockOnce sync.Once
 	sock     *quic.Transport // one UDP socket for every server
@@ -105,6 +106,10 @@ func (h *h3up) dial(ctx context.Context, addr string, tc *tls.Config, qc *quic.C
 	}
 	var last error
 	for _, ip := range ips {
+		if err := h.guard.check(ip); err != nil {
+			last = err
+			continue
+		}
 		ua := net.UDPAddrFromAddrPort(netip.AddrPortFrom(ip.Unmap(), uint16(pn)))
 		qc, err := h.sock.DialEarly(ctx, ua, tc, qc)
 		if err == nil {

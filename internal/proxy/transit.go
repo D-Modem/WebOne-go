@@ -97,16 +97,15 @@ func (t *transit) process() {
 	}()
 	t.respMajor, t.respMinor = t.req.Major, t.req.Minor
 	req := t.req
-	remote := req.Remote.String()
 
-	// IP black and white lists
-	if containsAny(remote, t.cfg.IpBanList) {
+	// IP black and white lists (addresses and CIDR ranges)
+	if config.PrefixesContain(t.cfg.IpBanList, req.Remote.IP) {
 		t.log.Printf(" Banned client.")
 		t.resp.KeepAlive = false
 		t.resp.Close(Version)
 		return
 	}
-	if len(t.cfg.IpWhiteList) > 0 && !containsAny(remote, t.cfg.IpWhiteList) {
+	if len(t.cfg.IpWhiteList) > 0 && !config.PrefixesContain(t.cfg.IpWhiteList, req.Remote.IP) {
 		if t.sendInternalContent("Err-IpNotWhitelisted.htm", "?IP="+req.Remote.IP.String(), 200) {
 			return
 		}
@@ -168,7 +167,7 @@ func (t *transit) process() {
 	t.url = req.URL
 	referer := req.Header.Get("Referer")
 
-	if containsAny(absURL(t.url), t.cfg.UrlBlackList) {
+	if config.HostListed(t.url, t.cfg.UrlBlackList) {
 		t.log.Printf(" Blacklisted URL.")
 		if t.sendInternalContent("Err-UrlBlacklisted.htm", "?URL="+qe(t.urlString()), 403) {
 			return
@@ -355,7 +354,7 @@ func (t *transit) process() {
 		t.editSets = append(t.editSets, set)
 	}
 
-	if len(t.cfg.UrlWhiteList) > 0 && !containsAny(t.url.String(), t.cfg.UrlWhiteList) {
+	if len(t.cfg.UrlWhiteList) > 0 && !config.HostListed(t.url, t.cfg.UrlWhiteList) {
 		if t.sendInternalContent("Err-UrlNotWhitelisted.htm", "?URL="+qe(cur), 403) {
 			return
 		}
@@ -630,8 +629,11 @@ func (t *transit) sendRequest() error {
 		if t.dumpFile == "" {
 			op.Body = t.req.Body
 		} else {
-			data, _ := io.ReadAll(t.req.Body)
+			data, more, _ := readLimited(t.req.Body, t.cfg.MaxBodySize)
 			op.Body = bytes.NewReader(data)
+			if more {
+				op.Body = io.MultiReader(bytes.NewReader(data), t.req.Body)
+			}
 			if len(data) > 0 {
 				if len(data) < 1024 {
 					t.dump("\nCAUTION: Request body may contain private data!\n" + string(data))
@@ -803,7 +805,18 @@ func (t *transit) makeOutput() {
 	}
 	if containsAny(ct, t.cfg.TextTypes) {
 		t.log.Printf(" %d %s. Body %sK of %s [Text].", code, StatusName(code), lengthKB, shown)
-		raw, err := io.ReadAll(op.RespBody)
+		raw, more, err := readLimited(op.RespBody, t.cfg.MaxBodySize)
+		if more {
+			// too large to keep in memory and edit: send it as it is
+			t.log.Printf(" Body is larger than MaxBodySize (%d bytes), sent without changes.", t.cfg.MaxBodySize)
+			t.transitStream = struct {
+				io.Reader
+				io.Closer
+			}{io.MultiReader(bytes.NewReader(raw), op.RespBody), op.RespBody}
+			t.transitLength = op.Resp.ContentLength
+			t.contentType = ct
+			return
+		}
 		op.RespBody.Close()
 		if err != nil && len(raw) == 0 {
 			t.log.Printf(" Body read error: %v", err)
@@ -1034,6 +1047,19 @@ func (t *transit) dump(s string) {
 	}
 	fmt.Fprintln(f, s)
 	f.Close()
+}
+
+// readLimited reads r to its end, but keeps at most limit bytes in memory.
+// When r has more data, more is true, data holds the first bytes (one
+// more than limit), and the rest stays in r. Send data then r to give the
+// whole body. A limit of 0 or less means no limit.
+func readLimited(r io.Reader, limit int64) (data []byte, more bool, err error) {
+	if limit <= 0 {
+		data, err = io.ReadAll(r)
+		return data, false, err
+	}
+	data, err = io.ReadAll(io.LimitReader(r, limit+1))
+	return data, int64(len(data)) > limit, err
 }
 
 // containsAny: s contains one of list (Program.CheckString).

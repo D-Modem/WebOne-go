@@ -229,21 +229,34 @@ func (c *Config) processSection(s *Section) error {
 				c.TranslitTable = append(c.TranslitTable, [2]string{o.Key, o.Value})
 			}
 		}
-	case "IpBanList":
+	case "IpBanList", "IpWhiteList", "LocalDestinationWhiteList":
 		for _, o := range s.Options {
-			c.IpBanList = append(c.IpBanList, o.Raw)
+			p, err := ParsePrefix(o.Raw)
+			if err != nil {
+				c.warn("%q is not an IP address or CIDR range, at %s.", o.Raw, o.Location)
+				continue
+			}
+			switch s.Kind {
+			case "IpBanList":
+				c.IpBanList = append(c.IpBanList, p)
+			case "IpWhiteList":
+				c.IpWhiteList = append(c.IpWhiteList, p)
+			default:
+				c.LocalDestinationWhiteList = append(c.LocalDestinationWhiteList, p)
+			}
 		}
-	case "IpWhiteList":
+	case "UrlBlackList", "UrlWhiteList":
 		for _, o := range s.Options {
-			c.IpWhiteList = append(c.IpWhiteList, o.Raw)
-		}
-	case "UrlBlackList":
-		for _, o := range s.Options {
-			c.UrlBlackList = append(c.UrlBlackList, o.Raw)
-		}
-	case "UrlWhiteList":
-		for _, o := range s.Options {
-			c.UrlWhiteList = append(c.UrlWhiteList, o.Raw)
+			r, ok := ParseHostRule(o.Raw)
+			if !ok {
+				c.warn("%q is not a host name, at %s.", o.Raw, o.Location)
+				continue
+			}
+			if s.Kind == "UrlBlackList" {
+				c.UrlBlackList = append(c.UrlBlackList, r)
+			} else {
+				c.UrlWhiteList = append(c.UrlWhiteList, r)
+			}
 		}
 	case "HostNames":
 		for _, o := range s.Options {
@@ -437,6 +450,15 @@ func (c *Config) serverOption(o Option) error {
 		}
 	case "UpperProxy":
 		c.UpperProxy = c.Expand(o.Value, nil)
+	case "AllowLocalDestinations":
+		c.AllowLocalDestinations = ToBool(o.Value)
+	case "MaxBodySize":
+		n, err := ParseSize(o.Value)
+		if err != nil {
+			c.warn("MaxBodySize: %v, at %s.", err, o.Location)
+		} else {
+			c.MaxBodySize = n
+		}
 	case "MultipleHttp2Connections":
 		c.MultipleHttp2Conns = ToBool(o.Value)
 	case "SecurityProtocols":
@@ -632,6 +654,21 @@ func (c *Config) secureOption(o Option) {
 		c.SslSiteCertGenerator = cleanPath(c.Expand(o.Value, nil))
 	case "AllowNonHttpsCONNECT":
 		c.AllowNonHttpsCONNECT = ToBool(o.Value)
+	case "ConnectPorts":
+		c.ConnectPorts, c.ConnectAnyPort = []int{}, false
+		for _, f := range strings.Split(o.Value, ",") {
+			f = strings.TrimSpace(f)
+			if f == "*" || strings.EqualFold(f, "any") {
+				c.ConnectAnyPort = true
+				continue
+			}
+			n, err := strconv.Atoi(f)
+			if err != nil || n < 1 || n > 65535 {
+				c.warn("ConnectPorts: %q is not a port number, at %s.", f, o.Location)
+				continue
+			}
+			c.ConnectPorts = append(c.ConnectPorts, n)
+		}
 	}
 }
 

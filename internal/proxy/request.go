@@ -38,12 +38,44 @@ var errDropped = errors.New("dropped")
 // errNonHTTPInTLS: a non-HTTP protocol inside a TLS tunnel.
 var errNonHTTPInTLS = errors.New("write your domain:port to webone.conf/[NonHttpSslServers], please")
 
+// Limits of a request head.
+const (
+	maxHeadLine = 64 << 10 // one request or header line
+	maxHead     = 1 << 20  // all lines together
+)
+
+// errHeadTooLarge: a request line, a header line or the whole head is
+// longer than the limits.
+var errHeadTooLarge = errors.New("request header is too large")
+
+// readHeadLine reads one line of at most limit bytes, with its line end.
+// It gives errHeadTooLarge for a longer line.
+func readHeadLine(br *bufio.Reader, limit int) (string, error) {
+	var b []byte
+	for {
+		chunk, err := br.ReadSlice('\n')
+		if len(b)+len(chunk) > limit {
+			return "", errHeadTooLarge
+		}
+		b = append(b, chunk...)
+		if err == bufio.ErrBufferFull {
+			continue
+		}
+		return string(b), err
+	}
+}
+
 // readRequestHead reads the request line and headers, up to the blank line.
 // Both CRLF and bare LF line ends are taken.
 func readRequestHead(br *bufio.Reader) ([]string, error) {
 	var lines []string
+	total := 0
 	for {
-		line, err := br.ReadString('\n')
+		line, err := readHeadLine(br, min(maxHeadLine, maxHead-total))
+		total += len(line)
+		if err == errHeadTooLarge {
+			return nil, err
+		}
 		if err != nil {
 			if err == io.EOF && line == "" && len(lines) == 0 {
 				return nil, io.EOF
