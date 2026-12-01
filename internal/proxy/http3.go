@@ -94,7 +94,8 @@ func (h *h3up) dial(ctx context.Context, addr string, tc *tls.Config, qc *quic.C
 	if err != nil {
 		return nil, err
 	}
-	pn, err := strconv.Atoi(port)
+	// A port is 16 bits: a bigger number is an error, not a wrapped port.
+	pn, err := strconv.ParseUint(port, 10, 16)
 	if err != nil {
 		return nil, err
 	}
