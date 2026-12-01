@@ -24,86 +24,107 @@ func setOf(keys ...string) map[string]bool {
 	return m
 }
 
-// ytdlpOptions are the yt-dlp options /!webvideo/ passes on
-// (WebVideoConverter.cs).
-var ytdlpOptions = setOf(
-	"abort-on-error", "abort-on-unavailable-fragments", "add-chapters", "add-headers", "add-metadata",
-	"age-limit", "alias", "allow-dynamic-mpd", "ap-list-mso", "ap-mso", "ap-password", "ap-username",
-	"audio-format", "audio-multistreams", "audio-quality", "batch-file", "bidi-workaround",
-	"break-match-filters", "break-on-existing", "break-per-input", "buffer-size", "cache-dir",
-	"check-all-formats", "check-formats", "clean-info-json", "client-certificate",
-	"client-certificate-key", "client-certificate-password", "color", "compat-options",
-	"concat-playlist", "concurrent-fragments", "config-locations", "console-title", "continue",
-	"convert-", "convert-subs", "convert-thumbnails", "cookies", "cookies-from-browser", "date",
-	"dateafter", "datebefore", "default-search", "download-archive", "download-sections",
-	"downloader", "downloader-args", "dump-pages", "embed-chapters", "embed-info-json",
-	"embed-metadata", "embed-subs", "embed-thumbnail", "enable-file-urls", "encoding", "exec",
-	"external-downloader", "external-downloader-args", "extract-audio", "extractor-args",
-	"extractor-descriptions", "extractor-retries", "ffmpeg-location", "file-access-retries", "fixup",
-	"flat-playlist", "force-download-archive", "force-ipv", "force-keyframes-at-cuts", "format",
-	"format-sort", "format-sort-force", "fragment-retries", "geo-verification-proxy", "get-audio",
-	"get-comments", "help", "hls-split-discontinuity", "hls-use-mpegts", "http-chunk-size", "ies",
-	"ignore-config", "ignore-dynamic-mpd", "ignore-errors", "ignore-no-formats-error", "impersonate",
-	"js-runtimes", "keep-fragments", "keep-video", "lazy-playlist", "legacy-server-connect",
-	"limit-rate", "list-extractors", "list-formats", "list-impersonate-targets", "list-subs",
-	"list-thumbnails", "live-from-start", "load-info-json", "mark-watched", "match-filters",
-	"max-downloads", "max-filesize", "max-sleep-interval", "merge-output-format", "min-filesize",
-	"min-sleep-interval", "mtime", "netrc", "netrc-cmd", "netrc-location", "newline",
-	"no-abort-on-error", "no-abort-on-unavailable-fragments", "no-add-chapters", "no-add-metadata",
-	"no-allow-dynamic-mpd", "no-audio-multistreams", "no-batch-file", "no-break-match-filters",
-	"no-break-on-existing", "no-break-per-input", "no-cache-dir", "no-check-certificates",
-	"no-check-formats", "no-clean-info-json", "no-config", "no-config-locations", "no-continue",
-	"no-cookies", "no-cookies-from-browser", "no-download", "no-download-archive",
-	"no-embed-chapters", "no-embed-info-json", "no-embed-metadata", "no-embed-subs",
-	"no-embed-thumbnail", "no-exec", "no-flat-playlist", "no-force-keyframes-at-cuts",
-	"no-force-overwrites", "no-format-sort-force", "no-get-comments", "no-hls-split-discontinuity",
-	"no-hls-use-mpegts", "no-ignore-dynamic-mpd", "no-ignore-errors", "no-ignore-no-formats-error",
-	"no-js-", "no-js-runtimes", "no-keep-fragments", "no-keep-video", "no-lazy-playlist",
-	"no-live-from-start", "no-mark-watched", "no-match-filters", "no-mtime", "no-overwrites",
-	"no-part", "no-playlist", "no-plugin-dirs", "no-post-overwrites", "no-prefer-free-formats",
-	"no-progress", "no-quiet", "no-remote-components", "no-remove-chapters", "no-resize-buffer",
-	"no-restrict-filenames", "no-simulate", "no-skip-unavailable-fragments", "no-split-chapters",
-	"no-sponsorblock", "no-update", "no-video-multistreams", "no-wait-for-video", "no-warnings",
-	"no-windows-filenames", "no-write-auto-subs", "no-write-automatic-subs", "no-write-comments",
-	"no-write-description", "no-write-info-json", "no-write-playlist-metafiles", "no-write-subs",
-	"no-write-thumbnail", "output", "output-na-placeholder", "parse-metadata", "part", "password",
-	"paths", "playlist-items", "playlist-random", "playlist-reverse", "plugin-dirs",
-	"postprocessor-args", "ppa", "prefer-free-formats", "prefer-insecure", "preset-alias", "print",
-	"print-to-file", "print-traffic", "progress", "progress-delta", "progress-template", "proxy",
-	"quiet", "recode-video", "remote-components", "remove-chapters", "remux-video",
-	"replace-in-metadata", "resize-buffer", "restrict-filenames", "retries", "retry-sleep",
-	"rm-cache-dir", "simulate", "skip-download", "skip-playlist-after-errors",
-	"skip-unavailable-fragments", "sleep-interval", "sleep-requests", "sleep-subtitles",
-	"socket-timeout", "source-address", "split-chapters", "sponsorblock-api",
-	"sponsorblock-chapter-title", "sponsorblock-mark", "sponsorblock-remove", "sub-", "sub-format",
-	"sub-langs", "throttled-rate", "trim-filenames", "twofactor", "use-extractors",
-	"use-postprocessor", "username", "verbose", "version", "video-multistreams", "video-password",
-	"wait-for-video", "windows-filenames", "xattrs", "xff", "yes-playlist", "a", "audio", "based",
-	"c", "compatible", "dl", "dlc", "dlp-ejs", "encode", "extracted", "factor", "filler", "free",
-	"generated", "generic", "h", "i", "inf", "k", "language", "letter", "live", "modified", "n", "o",
-	"only", "preview", "processed", "q", "range", "restricted", "restriction", "sensitive",
-	"separated", "side", "specific", "system", "title", "tty", "v", "w", "x",
+// ytdlpFlags are the yt-dlp options without a value that /!webvideo/
+// passes on (WebVideoConverter.cs). A value given with them is ignored.
+var ytdlpFlags = setOf(
+	"abort-on-error", "abort-on-unavailable-fragments", "add-chapters", "add-metadata",
+	"allow-dynamic-mpd", "ap-list-mso", "audio-multistreams", "bidi-workaround",
+	"break-on-existing", "break-per-input", "check-all-formats", "check-formats", "clean-info-json",
+	"console-title", "continue", "dump-json", "dump-pages", "dump-single-json", "embed-chapters",
+	"embed-info-json", "embed-metadata", "embed-subs", "embed-thumbnail", "enable-file-urls",
+	"extract-audio", "extractor-descriptions", "flat-playlist", "force-download-archive",
+	"force-keyframes-at-cuts", "format-sort-force", "get-comments", "help", "hls-split-discontinuity",
+	"hls-use-mpegts", "ignore-config", "ignore-dynamic-mpd", "ignore-errors", "ignore-no-formats-error",
+	"keep-fragments", "keep-video", "lazy-playlist", "legacy-server-connect", "list-extractors",
+	"list-formats", "list-impersonate-targets", "list-subs", "list-thumbnails", "live-from-start",
+	"mark-watched", "mtime", "netrc", "newline", "no-abort-on-error",
+	"no-abort-on-unavailable-fragments", "no-add-chapters", "no-add-metadata", "no-allow-dynamic-mpd",
+	"no-audio-multistreams", "no-batch-file", "no-break-match-filters", "no-break-on-existing",
+	"no-break-per-input", "no-cache-dir", "no-check-certificates", "no-check-formats",
+	"no-clean-info-json", "no-config", "no-config-locations", "no-continue", "no-cookies",
+	"no-cookies-from-browser", "no-download", "no-download-archive", "no-embed-chapters",
+	"no-embed-info-json", "no-embed-metadata", "no-embed-subs", "no-embed-thumbnail", "no-exec",
+	"no-flat-playlist", "no-force-keyframes-at-cuts", "no-force-overwrites", "no-format-sort-force",
+	"no-get-comments", "no-hls-split-discontinuity", "no-hls-use-mpegts", "no-ignore-dynamic-mpd",
+	"no-ignore-errors", "no-ignore-no-formats-error", "no-js-runtimes", "no-keep-fragments",
+	"no-keep-video", "no-lazy-playlist", "no-live-from-start", "no-mark-watched", "no-match-filters",
+	"no-mtime", "no-overwrites", "no-part", "no-playlist", "no-plugin-dirs", "no-post-overwrites",
+	"no-prefer-free-formats", "no-progress", "no-quiet", "no-remote-components",
+	"no-remove-chapters", "no-resize-buffer", "no-restrict-filenames", "no-simulate",
+	"no-skip-unavailable-fragments", "no-split-chapters", "no-sponsorblock", "no-update",
+	"no-video-multistreams", "no-wait-for-video", "no-warnings", "no-windows-filenames",
+	"no-write-auto-subs", "no-write-automatic-subs", "no-write-comments", "no-write-description",
+	"no-write-info-json", "no-write-playlist-metafiles", "no-write-subs", "no-write-thumbnail",
+	"part", "playlist-random", "playlist-reverse", "prefer-free-formats", "prefer-insecure",
+	"print-json", "print-traffic", "progress", "quiet", "resize-buffer", "restrict-filenames",
+	"rm-cache-dir", "simulate", "skip-download", "skip-unavailable-fragments", "split-chapters",
+	"verbose", "version", "video-multistreams", "windows-filenames", "xattrs", "yes-playlist",
 )
+
+// ytdlpValued are the yt-dlp options with one value that /!webvideo/ passes
+// on. The value is always one argument after the option.
+var ytdlpValued = setOf(
+	"add-headers", "age-limit", "ap-mso", "ap-password", "ap-username", "audio-format",
+	"audio-quality", "batch-file", "break-match-filters", "buffer-size", "cache-dir",
+	"client-certificate", "client-certificate-key", "client-certificate-password", "color",
+	"compat-options", "concat-playlist", "concurrent-fragments", "config-locations", "convert-subs",
+	"convert-thumbnails", "cookies", "cookies-from-browser", "date", "dateafter", "datebefore",
+	"default-search", "download-archive", "download-sections", "downloader", "downloader-args",
+	"encoding", "exec", "external-downloader", "external-downloader-args", "extractor-args",
+	"extractor-retries", "ffmpeg-location", "file-access-retries", "fixup", "format", "format-sort",
+	"fragment-retries", "geo-verification-proxy", "http-chunk-size", "ies", "impersonate",
+	"js-runtimes", "limit-rate", "load-info-json", "match-filters", "max-downloads", "max-filesize",
+	"max-sleep-interval", "merge-output-format", "min-filesize", "min-sleep-interval", "netrc-cmd",
+	"netrc-location", "output", "output-na-placeholder", "parse-metadata", "password", "paths",
+	"playlist-items", "plugin-dirs", "postprocessor-args", "ppa", "preset-alias", "print",
+	"progress-delta", "progress-template", "proxy", "recode-video", "remote-components",
+	"remove-chapters", "remux-video", "retries", "retry-sleep", "skip-playlist-after-errors",
+	"sleep-interval", "sleep-requests", "sleep-subtitles", "socket-timeout", "source-address",
+	"sponsorblock-api", "sponsorblock-chapter-title", "sponsorblock-mark", "sponsorblock-remove",
+	"sub-format", "sub-langs", "throttled-rate", "trim-filenames", "twofactor", "use-extractors",
+	"use-postprocessor", "username", "video-password", "wait-for-video", "xff",
+)
+
+// ytdlpShort are the short yt-dlp option names that /!webvideo/ accepts,
+// with the long name that it passes on.
+var ytdlpShort = map[string]string{"j": "dump-json", "J": "dump-single-json"}
 
 // ytdlpUnsafe are yt-dlp options that read or write files on the proxy or
 // run programs. WebOne passes them from the URL; this port takes them only
 // from [WebVideoOptions] in the configuration.
 var ytdlpUnsafe = setOf(
-	"a", "batch-file", "cache-dir", "client-certificate", "client-certificate-key", "client-certificate-password",
+	"batch-file", "cache-dir", "client-certificate", "client-certificate-key", "client-certificate-password",
 	"config-locations", "cookies", "cookies-from-browser", "download-archive", "downloader", "downloader-args",
 	"enable-file-urls", "exec", "external-downloader", "external-downloader-args", "ffmpeg-location",
-	"load-info-json", "netrc", "netrc-cmd", "netrc-location", "o", "output", "p", "paths", "plugin-dirs",
-	"postprocessor-args", "ppa", "print-to-file", "rm-cache-dir", "use-postprocessor",
+	"js-runtimes", "load-info-json", "netrc", "netrc-cmd", "netrc-location", "output", "paths", "plugin-dirs",
+	"postprocessor-args", "ppa", "remote-components", "rm-cache-dir", "split-chapters", "use-postprocessor",
 )
 
-// ffmpegOptions are the ffmpeg options /!webvideo/ passes on.
-var ffmpegOptions = setOf(
-	"loglevel", "max_alloc", "filter_threads", "filter_complex_threads", "stats", "max_error_rate",
+// ffmpegFlags are the ffmpeg options without a value that /!webvideo/
+// passes on. A value given with them is ignored.
+var ffmpegFlags = setOf("stats", "vn", "an", "sn", "dn", "fix_sub_duration")
+
+// ffmpegValued are the ffmpeg options with one value that /!webvideo/
+// passes on. vf and af are used only when the codec is not copy.
+var ffmpegValued = setOf(
+	"loglevel", "max_alloc", "filter_threads", "filter_complex_threads", "max_error_rate",
 	"bits_per_raw_sample", "vol", "codec", "pre", "t", "to", "fs", "ss", "sseof", "seek_timestamp",
 	"timestamp", "metadata", "program", "target", "apad", "frames", "filter_script", "reinit_filter",
-	"discard", "disposition", "vframes", "r", "s", "aspect", "vn", "vcodec", "timecode", "pass", "ab", "b",
-	"dn", "aframes", "aq", "ar", "ac", "an", "acodec", "sn", "scodec", "stag", "fix_sub_duration",
-	"canvas_size", "spre", "f",
+	"discard", "disposition", "vframes", "r", "s", "aspect", "vcodec", "timecode", "pass", "ab", "b",
+	"aframes", "aq", "ar", "ac", "acodec", "scodec", "stag", "canvas_size", "spre", "f", "vf", "af",
+)
+
+// ffmpegUnsafe are ffmpeg options that read or write files on the proxy.
+// This port takes them only from [WebVideoOptions] in the configuration.
+var ffmpegUnsafe = setOf("filter_script", "pre", "spre", "pass")
+
+// videoFilters are the ffmpeg filters that vf and af from the URL can use.
+// Filters that read files (movie, drawtext, subtitles ...) are not here.
+var videoFilters = setOf(
+	"scale", "fps", "framerate", "crop", "pad", "setsar", "setdar", "format", "transpose",
+	"hflip", "vflip", "rotate", "yadif", "setpts", "null", "hue", "eq", "unsharp", "boxblur",
+	"aresample", "aformat", "volume", "pan", "atempo", "anull", "asetrate", "asetpts",
+	"highpass", "lowpass", "loudnorm", "dynaudnorm",
 )
 
 var videoFormats = map[string][2]string{
@@ -226,51 +247,16 @@ func (t *transit) convertVideo(args *config.Vars) (*webVideo, error) {
 	args.TryAdd("content-type", mime)
 	args.TryAdd("filename", name)
 
-	var ytArgs, ffArgs []string
-	add := func(list *[]string, prefix, k, v string) {
-		*list = append(*list, prefix+k)
-		if v != "" {
-			*list = append(*list, v)
-		}
-	}
-	useFFmpeg, json := true, false
-	vcodec, _ := args.Get("vcodec")
-	acodec, _ := args.Get("acodec")
-	for _, k := range args.Keys() {
-		v := args.Value(k)
-		if (strings.HasPrefix(k, "vf") && vcodec != "copy") || (strings.HasPrefix(k, "af") && acodec != "copy") || strings.HasPrefix(k, "filter") {
-			add(&ffArgs, "-", k, v)
-			continue
-		}
-		lk := strings.ToLower(k)
-		switch {
-		case lk == "enable":
-			if !config.ToBool(v) {
-				return nil, errors.New("This feature is disabled by administrator.")
-			}
-		case lk == "url" || lk == "content-type" || lk == "filename" || lk == "prefer" || lk == "gui" || lk == "youtubedlapp" || lk == "ffmpegapp":
-		case lk == "noffmpeg":
-			useFFmpeg = !config.ToBool(v)
-		case lk == "j" || lk == "dump-json" || lk == "dump-single-json" || lk == "print-json":
-			add(&ytArgs, "--", k, v)
-			useFFmpeg, json = false, true
-		case ytdlpOptions[lk]:
-			if ytdlpUnsafe[lk] && fromURL[k] {
-				t.log.Printf(" Refused argument from URL: %s", k)
-				continue
-			}
-			add(&ytArgs, "--", k, v)
-		case ffmpegOptions[lk]:
-			add(&ffArgs, "-", k, v)
-		default:
-			t.log.Printf(" Unsupported argument: %s", k)
-		}
+	ytArgs, ffArgs, useFFmpeg, json, err := t.videoArgs(args, fromURL)
+	if err != nil {
+		return nil, err
 	}
 	video := args.Value("url")
-	if strings.HasPrefix(video, "-") {
+	if video == "" || strings.HasPrefix(video, "-") {
 		return nil, errors.New("Internet video address is not correct.")
 	}
-	yt := exec.Command(t.videoOption("YouTubeDlApp", "yt-dlp"), append(append([]string{video}, ytArgs...), "-o", "-")...)
+	// "--" ends the options: the address is always one positional argument
+	yt := exec.Command(t.videoOption("YouTubeDlApp", "yt-dlp"), append(ytArgs, "-o", "-", "--", video)...)
 	ytOut, err := yt.StdoutPipe()
 	if err != nil {
 		return nil, err
@@ -282,6 +268,7 @@ func (t *transit) convertVideo(args *config.Vars) (*webVideo, error) {
 	var ff *exec.Cmd
 	var out io.ReadCloser = ytOut
 	if useFFmpeg {
+		// ffmpeg has no "--": each option always takes its value as one argument
 		ff = exec.Command(t.videoOption("FFmpegApp", "ffmpeg"), append(append([]string{"-i", "pipe:"}, ffArgs...), "pipe:")...)
 		ff.Stdin = ytOut
 		if out, err = ff.StdoutPipe(); err != nil {
@@ -350,6 +337,108 @@ func (t *transit) convertVideo(args *config.Vars) (*webVideo, error) {
 		ct = "application/json"
 	}
 	return &webVideo{stream: pr, contentType: ct, fileName: args.Value("filename")}, nil
+}
+
+// videoArgs makes the yt-dlp and ffmpeg arguments from the /!webvideo/
+// options in args. Only known option names pass. An option without a
+// value gets no argument for its value; an option with a value gets its
+// value as exactly one argument, and the value cannot start with "-"
+// (negative numbers are permitted). fromURL marks the options that came
+// from the request: these cannot be unsafe options, and vf and af from the
+// request can use only the filters in videoFilters.
+func (t *transit) videoArgs(args *config.Vars, fromURL map[string]bool) (ytArgs, ffArgs []string, useFFmpeg, json bool, err error) {
+	useFFmpeg = true
+	vcodec, _ := args.Get("vcodec")
+	acodec, _ := args.Get("acodec")
+	valued := func(list *[]string, opt, k, v string) error {
+		if v == "" {
+			t.log.Printf(" Argument without a value: %s", k)
+			return nil
+		}
+		if !safeOptionValue(v) {
+			return errors.New("The value of the parameter " + k + " is not correct.")
+		}
+		*list = append(*list, opt, v)
+		return nil
+	}
+	for _, k := range args.Keys() {
+		v := args.Value(k)
+		lk := strings.ToLower(k)
+		if long, ok := ytdlpShort[k]; ok {
+			lk = long
+		}
+		switch {
+		case lk == "enable":
+			if !config.ToBool(v) {
+				return nil, nil, false, false, errors.New("This feature is disabled by administrator.")
+			}
+		case lk == "url" || lk == "content-type" || lk == "filename" || lk == "prefer" || lk == "gui" || lk == "youtubedlapp" || lk == "ffmpegapp":
+		case lk == "noffmpeg":
+			useFFmpeg = !config.ToBool(v)
+		case (lk == "vf" && vcodec == "copy") || (lk == "af" && acodec == "copy"):
+		case (ytdlpUnsafe[lk] || ffmpegUnsafe[lk]) && fromURL[k]:
+			t.log.Printf(" Refused argument from URL: %s", k)
+		case lk == "dump-json" || lk == "dump-single-json" || lk == "print-json":
+			ytArgs = append(ytArgs, "--"+lk)
+			useFFmpeg, json = false, true
+		case ytdlpFlags[lk]:
+			ytArgs = append(ytArgs, "--"+lk)
+		case ytdlpValued[lk]:
+			if err := valued(&ytArgs, "--"+lk, k, v); err != nil {
+				return nil, nil, false, false, err
+			}
+		case ffmpegFlags[lk]:
+			ffArgs = append(ffArgs, "-"+lk)
+		case ffmpegValued[lk]:
+			if (lk == "vf" || lk == "af") && fromURL[k] && !safeFilterGraph(v) {
+				return nil, nil, false, false, errors.New("The filter in the parameter " + k + " is not permitted.")
+			}
+			if err := valued(&ffArgs, "-"+lk, k, v); err != nil {
+				return nil, nil, false, false, err
+			}
+		default:
+			t.log.Printf(" Unsupported argument: %s", k)
+		}
+	}
+	return ytArgs, ffArgs, useFFmpeg, json, nil
+}
+
+// safeOptionValue reports whether v can be the value of an option: it does
+// not start with "-", or it is a negative number.
+func safeOptionValue(v string) bool {
+	if !strings.HasPrefix(v, "-") {
+		return true
+	}
+	_, err := strconv.ParseFloat(v, 64)
+	return err == nil && len(v) > 1 && v[1] >= '0' && v[1] <= '9'
+}
+
+// safeFilterGraph reports whether the ffmpeg filter graph g uses only the
+// filters in videoFilters. It is strict: text that it cannot read as a
+// list of permitted filters is refused.
+func safeFilterGraph(g string) bool {
+	if strings.TrimSpace(g) == "" {
+		return false
+	}
+	for _, f := range strings.FieldsFunc(g, func(r rune) bool { return r == ',' || r == ';' }) {
+		f = strings.TrimSpace(f)
+		// remove link labels such as [in] and [out]
+		for strings.HasPrefix(f, "[") {
+			i := strings.IndexByte(f, ']')
+			if i < 0 {
+				return false
+			}
+			f = strings.TrimSpace(f[i+1:])
+		}
+		name := f
+		if i := strings.IndexAny(f, "=@["); i >= 0 {
+			name = f[:i]
+		}
+		if !videoFilters[strings.TrimSpace(name)] {
+			return false
+		}
+	}
+	return true
 }
 
 // videoReader is the converted video; closing it stops the programs.

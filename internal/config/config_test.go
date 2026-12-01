@@ -106,3 +106,10 @@ func TestParseDate(t *testing.T) {
 		}
 	}
 }
+
+func TestLoadManualConvertArgs(t *testing.T) {
+	c := load(t, "[Server]\nPort=8080\n[ManualConvertArgs]\n-resize 50%\n-quality 20\n")
+	if len(c.ManualConvertArgs) != 2 || c.ManualConvertArgs[0] != "-resize 50%" || c.ManualConvertArgs[1] != "-quality 20" {
+		t.Errorf("got %q", c.ManualConvertArgs)
+	}
+}

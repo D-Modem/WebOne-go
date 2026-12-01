@@ -213,6 +213,10 @@ func (c *Config) processSection(s *Section) error {
 			}
 			c.Converters = append(c.Converters, cv)
 		}
+	case "ManualConvertArgs":
+		for _, o := range s.Options {
+			c.ManualConvertArgs = append(c.ManualConvertArgs, o.Raw)
+		}
 	case "Edit":
 		e, err := NewEditSet(s, c)
 		if err != nil {

@@ -68,6 +68,7 @@ type Config struct {
 	ShortenArchiveErrors   bool
 	ArchiveDateLimit       int
 	Converters             []Converter
+	ManualConvertArgs      []string // [ManualConvertArgs]: arg and arg2 values that /!convert/ accepts
 	UserAgent              string
 	DefaultHostName        string
 	ValidateCertificates   bool
