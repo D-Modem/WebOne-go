@@ -21,7 +21,16 @@ import (
 // runConverter runs a [Converters] program on in (nil when the program
 // downloads srcURL itself) and gives its output, with the output's length
 // when it is known (Converter.Run).
-func (s *Server) runConverter(cv config.Converter, log logger, in io.ReadCloser, arg1, arg2, destType, srcURL string) (io.ReadCloser, int64, error) {
+//
+// arg1 and arg2 are lists of arguments for %ARG1% and %ARG2%. destType is
+// the output type: a short extension of letters and digits only.
+func (s *Server) runConverter(cv config.Converter, log logger, in io.ReadCloser, arg1, arg2 []string, destType, srcURL string) (io.ReadCloser, int64, error) {
+	fail := func(err error) (io.ReadCloser, int64, error) {
+		if in != nil {
+			in.Close()
+		}
+		return nil, -1, err
+	}
 	if cv.SelfDownload && (in != nil || srcURL == "") {
 		if in != nil {
 			in.Close()
@@ -34,9 +43,18 @@ func (s *Server) runConverter(cv config.Converter, log logger, in io.ReadCloser,
 	if destType == "" {
 		destType = "tmp"
 	}
+	if !validDestType(destType) {
+		return fail(errors.New("The output type is not correct"))
+	}
+	if strings.HasPrefix(srcURL, "-") {
+		return fail(errors.New("The source address is not correct"))
+	}
 	rnd := strconv.FormatUint(uint64(rand.Uint32()), 10)
-	srcTmp := filepath.Join(s.cfg.TemporaryDirectory, "convert-"+rnd+".orig.tmp")
-	dstTmp := filepath.Join(s.cfg.TemporaryDirectory, "convert-"+rnd+".conv."+destType)
+	srcTmp, err1 := tempPath(s.cfg.TemporaryDirectory, "convert-"+rnd+".orig.tmp")
+	dstTmp, err2 := tempPath(s.cfg.TemporaryDirectory, "convert-"+rnd+".conv."+destType)
+	if err := errors.Join(err1, err2); err != nil {
+		return fail(err)
+	}
 	cleanup := func() {
 		os.Remove(srcTmp)
 		os.Remove(dstTmp)
@@ -58,14 +76,13 @@ func (s *Server) runConverter(cv config.Converter, log logger, in io.ReadCloser,
 		}
 	}
 
-	line := s.processURIMasks(cv.CommandLine, srcURL, false, nil)
-	line = strings.NewReplacer(
-		"%SRC%", srcTmp, "%ARG1%", arg1, "%DEST%", dstTmp, "%ARG2%", arg2,
-		"%DESTEXT%", destType, "%SRCURL%", srcURL,
-	).Replace(line)
-	cmd := exec.Command(cv.Executable, certs.SplitArgs(line)...)
+	argv := converterArgs(cv.CommandLine,
+		map[string][]string{"%ARG1%": arg1, "%ARG2%": arg2},
+		map[string]string{"%SRC%": srcTmp, "%DEST%": dstTmp, "%DESTEXT%": destType, "%SRCURL%": srcURL},
+		func(a string) string { return s.processURIMasks(a, srcURL, false, nil) })
+	cmd := exec.Command(cv.Executable, argv...)
 	cmd.Stderr = os.Stderr
-	log.Printf(" Converting: %s %s...", cv.Executable, line)
+	log.Printf(" Converting: %s %s...", cv.Executable, strings.Join(argv, " "))
 
 	var stdin io.WriteCloser
 	var err error
@@ -112,18 +129,93 @@ func (s *Server) runConverter(cv config.Converter, log logger, in io.ReadCloser,
 	if in != nil {
 		in.Close()
 	}
-	f, ferr := os.Open(dstTmp)
-	if ferr != nil {
+	if err != nil {
+		// do not send what a failed converter left
 		cleanup()
-		if err != nil {
-			return nil, -1, err
-		}
-		return nil, -1, ferr
+		return nil, -1, err
+	}
+	f, err := os.Open(dstTmp)
+	if err != nil {
+		cleanup()
+		return nil, -1, err
 	}
 	// WebOne leaves the files for a minute, then removes them
 	time.AfterFunc(time.Minute, cleanup)
 	st, _ := f.Stat()
 	return f, st.Size(), nil
+}
+
+// validDestType reports whether ext can be a converter's output type: 1 to
+// 16 ASCII letters and digits, so that it cannot name a directory.
+func validDestType(ext string) bool {
+	if ext == "" || len(ext) > 16 {
+		return false
+	}
+	for _, r := range ext {
+		if !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9') {
+			return false
+		}
+	}
+	return true
+}
+
+// tempPath joins dir and name, and gives an error when the result is not a
+// file directly in dir.
+func tempPath(dir, name string) (string, error) {
+	p := filepath.Join(dir, name)
+	if filepath.Dir(p) != filepath.Clean(dir) || filepath.Base(p) != name {
+		return "", errors.New("Temporary file name is not correct")
+	}
+	return p, nil
+}
+
+// converterArgs makes a converter's arguments from its command line
+// template. It splits the template into arguments first, then puts values
+// into each argument, so that one value never becomes more than one
+// argument. mask (when not nil) expands URL masks in each template
+// argument. A template argument that is only a key of lists becomes the
+// items of that list (no argument for an empty list); in a longer argument
+// the items are joined with spaces. Keys of values are replaced inside the
+// argument where they are.
+func converterArgs(template string, lists map[string][]string, values map[string]string, mask func(string) string) []string {
+	pairs := make([]string, 0, 2*(len(lists)+len(values)))
+	for k, v := range values {
+		pairs = append(pairs, k, v)
+	}
+	for k, v := range lists {
+		pairs = append(pairs, k, strings.Join(v, " "))
+	}
+	rep := strings.NewReplacer(pairs...)
+	var out []string
+	for _, a := range certs.SplitArgs(template) {
+		if mask != nil {
+			a = mask(a)
+		}
+		if l, ok := lists[a]; ok {
+			out = append(out, l...)
+			continue
+		}
+		if v, ok := values[a]; ok && v == "" {
+			continue
+		}
+		out = append(out, rep.Replace(a))
+	}
+	return out
+}
+
+// manualConvertArgs checks the arg or arg2 value of /!convert/. An empty
+// value gives no arguments. Other values must be in [ManualConvertArgs] of
+// the configuration; the configuration line then gives the arguments.
+func (s *Server) manualConvertArgs(v string) ([]string, error) {
+	if v == "" {
+		return nil, nil
+	}
+	for _, a := range s.cfg.ManualConvertArgs {
+		if a == v {
+			return certs.SplitArgs(a), nil
+		}
+	}
+	return nil, errors.New("The converter argument is not permitted: " + v)
 }
 
 // procReader is a converter's standard output; closing it stops the
@@ -175,7 +267,7 @@ func (t *transit) convertResponse(name, dest, arg1, arg2, contentType, srcConten
 		in.Close()
 		in = nil
 	}
-	out, n, err := t.s.runConverter(cv, t.log, in, arg1, arg2, dest, t.urlString())
+	out, n, err := t.s.runConverter(cv, t.log, in, certs.SplitArgs(arg1), certs.SplitArgs(arg2), dest, t.urlString())
 	if err != nil {
 		t.log.Printf(" On-fly converter error: %v", err)
 		t.sendError(502, "<p><big><b>Converter error</b>: "+err.Error()+"</big></p>"+
@@ -211,7 +303,7 @@ func (t *transit) imageMagickTest() {
 				if f, err = os.Open(p); err == nil {
 					var out io.ReadCloser
 					var n int64
-					out, n, err = t.s.runConverter(cv, t.log, f, "", "", "gif", "https://github.com/atauenis/webone/")
+					out, n, err = t.s.runConverter(cv, t.log, f, nil, nil, "gif", "https://github.com/atauenis/webone/")
 					if err == nil {
 						t.sendStream(out, "image/gif", n, 200)
 						return
@@ -252,8 +344,21 @@ func (t *transit) manualConvert(query string) {
 	dest, _ := get("dest", "xbm")
 	destMime, _ := get("type", "image/x-xbitmap")
 	name, _ := get("util", "convert")
-	arg1, _ := get("arg", "")
-	arg2, _ := get("arg2", "")
+	arg1Raw, _ := get("arg", "")
+	arg2Raw, _ := get("arg2", "")
+	if !validDestType(dest) {
+		t.sendError(400, "<big>The output type (dest) is not correct</big>.<br>"+
+			"<p>Use only letters and digits, for example: dest=gif</p>")
+		return
+	}
+	arg1, err1 := t.s.manualConvertArgs(arg1Raw)
+	arg2, err2 := t.s.manualConvertArgs(arg2Raw)
+	if err := errors.Join(err1, err2); err != nil {
+		t.log.Printf(" Converter argument refused: %v", err)
+		t.sendError(403, "<big>Converter argument is not permitted</big>.<br>"+
+			"<p>The proxy administrator can permit arguments in the <code>[ManualConvertArgs]</code> section of the configuration file.</p>")
+		return
+	}
 
 	if !hasURL && !hasSrc {
 		t.sendError(200, "<big>Here you can summon ImageMagick to convert a picture file</big>.<br>"+

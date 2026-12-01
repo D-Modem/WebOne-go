@@ -50,7 +50,22 @@ The port does not copy these bugs and small problems of WebOne 0.19.0:
   write files or run programs (`exec`, `output`, `batch-file`,
   `config-locations`, `cookies`, `netrc-cmd` and similar options). These
   options still operate from `[WebVideoOptions]` in the configuration.
-* If a converter hangs, the proxy stops it when the client disconnects.
+* `/!convert/` accepts an `arg` or `arg2` value only when the value is a
+  line in `[ManualConvertArgs]` in the configuration. WebOne accepts all
+  values. `dest` must contain only letters and digits.
+* The proxy splits a `[Converters]` command line into arguments before it
+  puts in the values. Thus one value from a request is always one argument.
+* If a converter stops with an error, `/!convert/` and the on-the-fly
+  converters do not send the output file.
+* `/!webvideo/` passes only known yt-dlp and ffmpeg options. Each value is
+  one argument. A value cannot start with `-`, but a negative number is
+  permitted. The proxy ignores a value for an option that has no value.
+* `/!webvideo/` gives the video address to yt-dlp after `--`.
+* `/!webvideo/` accepts only `vf` and `af` as ffmpeg filter options. From
+  the URL, these options can use only some filters (for example `scale`,
+  `fps`, `crop`, `aresample` and `volume`). Filters that read files are not
+  permitted. The URL cannot set `filter_script`, `pre`, `spre` or `pass`.
+ the proxy stops it when the client disconnects.
   WebOne measures CPU use with Windows performance counters.
 
 ## Added (Go port only)
