@@ -1,5 +1,7 @@
 # WebOne-go
 
+[![works with D-Modem](https://raw.githubusercontent.com/D-Modem/brand/main/badges/works-with-d-modem.svg)](https://github.com/D-Modem/D-Modem)
+
 WebOne-go is a Go port of [WebOne](https://github.com/atauenis/webone), an
 HTTP 1.x proxy for old web browsers, media players and messengers. An old
 browser asks the proxy for an `http://` page. The proxy gets the page
