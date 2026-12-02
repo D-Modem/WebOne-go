@@ -25,11 +25,16 @@ type upstream struct {
 	cfg    *config.Config
 	h1     *http.Client // HTTP/1.1 only
 	auto   *http.Client // HTTP/2 when the server offers it
-	dialer *net.Dialer
-	tlsCfg *tls.Config
-	proxy  func(*http.Request) (*url.URL, error)
-	h3     *h3up           // HTTP/3; nil when it can't be used
-	h2     *http.Transport // HTTP/2 only, for gRPC and other HTTP/2-only clients
+	dialer *net.Dialer  // for clients' destinations: refuses local addresses (see destGuard)
+	// trusted connects to destinations that the configuration names
+	// (upper proxy, [NonHttpSslDecrypt], [NonHttpConnectRedirect]).
+	trusted    *net.Dialer
+	guard      *destGuard
+	proxyAddrs map[string]bool // upper proxies, reached with trusted
+	tlsCfg     *tls.Config
+	proxy      func(*http.Request) (*url.URL, error)
+	h3         *h3up           // HTTP/3; nil when it can't be used
+	h2         *http.Transport // HTTP/2 only, for gRPC and other HTTP/2-only clients
 }
 
 func newUpstream(cfg *config.Config, extraRoots []*x509.Certificate) (*upstream, error) {
@@ -49,6 +54,10 @@ func newUpstream(cfg *config.Config, extraRoots []*x509.Certificate) (*upstream,
 			},
 		}
 	}
+	trusted := *u.dialer
+	u.trusted = &trusted
+	u.guard = newDestGuard(cfg)
+	u.dialer.Control = u.guard.control
 	u.tlsCfg = &tls.Config{MinVersion: tls.VersionTLS10}
 	if len(cfg.SecurityProtocols) > 0 {
 		lo, hi := uint16(0xffff), uint16(0)
@@ -93,7 +102,7 @@ func newUpstream(cfg *config.Config, extraRoots []*x509.Certificate) (*upstream,
 	mk := func(h2 bool) *http.Client {
 		tr := &http.Transport{
 			Proxy:                 proxy,
-			DialContext:           u.dialer.DialContext,
+			DialContext:           u.dialContext,
 			TLSClientConfig:       u.tlsCfg.Clone(),
 			TLSHandshakeTimeout:   timeout,
 			DisableCompression:    true, // decompressed here, as asked
@@ -112,6 +121,7 @@ func newUpstream(cfg *config.Config, extraRoots []*x509.Certificate) (*upstream,
 			},
 		}
 	}
+	u.proxyAddrs = trustedProxyAddrs(proxy)
 	u.h1 = mk(false)
 	u.auto = mk(true)
 	u.proxy = proxy
@@ -120,6 +130,9 @@ func newUpstream(cfg *config.Config, extraRoots []*x509.Certificate) (*upstream,
 	u.h2.Protocols.SetHTTP2(true)
 	u.h2.MaxIdleConnsPerHost = 2
 	u.h3 = newH3(u.tlsCfg, u.dialer.Resolver, timeout, explicitProxy)
+	if u.h3 != nil {
+		u.h3.guard = u.guard
+	}
 	return u, nil
 }
 

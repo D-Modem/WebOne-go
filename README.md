@@ -31,6 +31,12 @@ sudo make install       # /usr/local/lib/webone, /etc/webone.conf and the system
 Then set the HTTP proxy of the old browser to `host:8080`. To see the
 status page of the proxy, open `http://host:8080/`.
 
+The proxy listens on `127.0.0.1` by default. To serve old computers on
+your LAN, set `IP` in `[Server]` to the LAN address of the proxy, and
+put your LAN range in `[IpWhiteList]` (refer to the comments in
+`webone.conf`). [docs/differences.md](docs/differences.md) gives the
+other safe defaults of this port.
+
 ## Documentation
 
 The [WebOne wiki](https://github.com/atauenis/webone/wiki) documents the

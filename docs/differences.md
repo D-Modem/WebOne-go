@@ -68,6 +68,48 @@ The port does not copy these bugs and small problems of WebOne 0.19.0:
  the proxy stops it when the client disconnects.
   WebOne measures CPU use with Windows performance counters.
 
+## Safe defaults
+
+These defaults are different from WebOne. Each item gives the setting that
+restores the WebOne behavior.
+
+* The proxy listens on `127.0.0.1` when `IP` is not set. WebOne listens on
+  all interfaces. To serve old computers on a LAN, set `IP` to the LAN
+  address of the proxy (or `IP=0.0.0.0` for all interfaces). Then add
+  `Authenticate` or an `[IpWhiteList]` with the LAN range. If the proxy
+  listens on a non-loopback address without `Authenticate` and without
+  `[IpWhiteList]`, it writes a warning in the log.
+* `[IpWhiteList]` and `[IpBanList]` contain IP addresses and CIDR ranges
+  (`192.168.1.0/24`). An address matches only the same address. An entry
+  that ends with a dot (`192.168.1.`) is a range, as in older files.
+  WebOne compares the text of `ip:port`, thus `10.0.0.1` also matches
+  `110.0.0.15`.
+* `[UrlBlackList]` and `[UrlWhiteList]` contain host names, with an
+  optional port and path (`example.com`, `example.com:8080`,
+  `http://example.com/dir/`). A host name matches the same host and its
+  sub-domains: `example.com` matches `www.example.com`, but not
+  `example.com.example.net`. A path matches the start of the path. WebOne
+  finds the text anywhere in the URL.
+* The proxy does not connect to loopback, private, link-local, shared
+  (`100.64.0.0/10`) or multicast addresses for its clients. It does the
+  check on the address that it connects to, after DNS. Set
+  `AllowLocalDestinations=yes` to permit all of them, or put the ranges
+  in `[LocalDestinationWhiteList]` (for example, the LAN of the BBS). The
+  upper proxy and the servers in `[NonHttpSslDecrypt]` and
+  `[NonHttpConnectRedirect]` are always permitted.
+* `CONNECT` goes only to port 443 and to the ports in `ConnectPorts`.
+  `ConnectPorts=*` permits all ports, as WebOne does.
+  `AllowNonHttpsCONNECT` must also be on for ports other than 443.
+* The proxy keeps a maximum of `MaxBodySize` bytes (default `32M`) of a
+  body in memory. It sends a larger text page without changes, and does
+  not apply edits to it. `MaxBodySize=0` removes the limit. A request line
+  or a header line can have a maximum of 64 KiB, and the full request
+  header a maximum of 1 MiB.
+* The proxy removes CR and LF from the header values that it sends.
+* Internal pages, edit rules and URL masks do not expand environment
+  variables or `~/`. Only the configuration file expands them, when the
+  proxy reads it.
+
 ## Added (Go port only)
 
 | Option | Section | What it does |
@@ -75,6 +117,10 @@ The port does not copy these bugs and small problems of WebOne 0.19.0:
 | `SslCaDirectory` | `[SecureProxy]` | sign with the CA of the D-Modem BBS ([bbs-ca.md](bbs-ca.md)) |
 | `SslTrustOwnCA` | `[SecureProxy]` | also trust the CA of the proxy for the sites that the proxy gets |
 | `DnsServer` | `[Server]` | find the addresses of sites through this DNS server (`host` or `host:port`) |
+| `AllowLocalDestinations` | `[Server]` | permit connections to loopback, private and link-local addresses (default `no`) |
+| `[LocalDestinationWhiteList]` | section | local addresses and CIDR ranges that the proxy can connect to |
+| `MaxBodySize` | `[Server]` | the largest body that the proxy keeps in memory (`K`, `M`, `G`; default `32M`; `0` is no limit) |
+| `ConnectPorts` | `[SecureProxy]` | ports, other than 443, that `CONNECT` can go to (`*` for all) |
 
 `RemoteHttpVersion` also accepts `3.0` (refer to [HTTP/3 and gRPC](http3-grpc.md)).
 

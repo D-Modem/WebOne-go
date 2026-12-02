@@ -91,7 +91,7 @@ func New(cfg *config.Config, ca, root *certs.CA) (*Server, error) {
 			Expand: func(str, subject string) string {
 				v := config.NewVars()
 				v.Set("Subject", subject)
-				return cfg.Expand(str, v)
+				return cfg.ExpandRuntime(str, v)
 			},
 			Log: func(f string, a ...any) { logx.Std.Printf(f, a...) },
 		}
@@ -175,11 +175,7 @@ func (s *Server) tlsFor(host string) (*tls.Config, *retrossl.Config, error) {
 
 // ListenAndServe listens on the configured address and serves until Stop.
 func (s *Server) ListenAndServe() error {
-	addr := net.JoinHostPort("", strconv.Itoa(s.cfg.Port))
-	if s.cfg.IP != nil {
-		addr = net.JoinHostPort(s.cfg.IP.String(), strconv.Itoa(s.cfg.Port))
-	}
-	ln, err := net.Listen("tcp", addr)
+	ln, err := net.Listen("tcp", s.cfg.ListenAddr())
 	if err != nil {
 		return err
 	}
@@ -195,6 +191,7 @@ func (s *Server) Serve(ln net.Listener) error {
 		proto = ", HTTPS"
 	}
 	logx.Server(true, "Supported protocols: HTTP%s, FTP via Web browser.", proto)
+	s.warnOpenAccess(ln.Addr())
 	for {
 		c, err := ln.Accept()
 		if err != nil {
@@ -210,6 +207,20 @@ func (s *Server) Serve(ln net.Listener) error {
 		}
 		go s.serveConn(c)
 	}
+}
+
+// warnOpenAccess writes a warning to the log when the proxy listens on a
+// non-loopback address and no login or client list limits who can use it.
+func (s *Server) warnOpenAccess(a net.Addr) {
+	ta, ok := a.(*net.TCPAddr)
+	if !ok || ta.IP.IsLoopback() {
+		return
+	}
+	if len(s.cfg.Authenticate) > 0 || len(s.cfg.IpWhiteList) > 0 {
+		return
+	}
+	logx.Server(true, "Warning: the proxy listens on %s with no Authenticate and no [IpWhiteList]. "+
+		"All computers that can connect to this address can use the proxy.", ta)
 }
 
 // Addr is the listening address.
@@ -395,7 +406,7 @@ func (s *Server) processURIMasks(masked, possibleURL string, dontTouch bool, ext
 			vars.TryAdd(k, extra.Value(k))
 		}
 	}
-	return s.cfg.Expand(masked, vars)
+	return s.cfg.ExpandRuntime(masked, vars)
 }
 
 // userAgent is the User-Agent sent upstream ([Server] UserAgent with
@@ -406,7 +417,7 @@ func (s *Server) userAgent(client string) string {
 		client = "Mozilla/5.0 (Kundryuchy-Leshoz)"
 	}
 	v.Set("Original", client)
-	return s.cfg.Expand(s.cfg.UserAgent, v)
+	return s.cfg.ExpandRuntime(s.cfg.UserAgent, v)
 }
 
 // usedMemoryMB is the memory the process holds, for the status page.

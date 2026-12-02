@@ -4,6 +4,7 @@ import (
 	"crypto/tls"
 	"fmt"
 	"net"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -46,40 +47,49 @@ func ParseConverter(s string) (Converter, error) {
 // Config is the whole configuration (ConfigFile.cs).
 type Config struct {
 	// [Server]
-	Port                   int
-	IP                     net.IP
-	ForceHttps             []string
-	ForceUtf8              []string
-	TextTypes              []string
-	OutputEncoding         *textenc.Encoding // nil: as is
-	CodepageANSI           *textenc.Encoding
-	CodepageASCII          *textenc.Encoding
-	CodepageMac            *textenc.Encoding
-	CodepageEBCDIC         *textenc.Encoding
-	CodepageCulture        textenc.Culture
-	Authenticate           []string
-	AuthenticateMessage    string
-	AuthenticateRealm      string
-	OpenForLocalIPs        bool
-	HideClientErrors       bool
-	SearchInArchive        bool
-	HideArchiveRedirect    bool
-	ArchiveUrlSuffix       string
-	ShortenArchiveErrors   bool
-	ArchiveDateLimit       int
-	Converters             []Converter
-	ManualConvertArgs      []string // [ManualConvertArgs]: arg and arg2 values that /!convert/ accepts
-	UserAgent              string
-	DefaultHostName        string
-	ValidateCertificates   bool
-	EditRules              []*EditSet
-	TranslitTable          [][2]string
-	TemporaryDirectory     string
-	DisplayStatusPage      string
-	IpBanList              []string
-	IpWhiteList            []string
-	UrlBlackList           []string
-	UrlWhiteList           []string
+	Port                 int
+	IP                   net.IP
+	ForceHttps           []string
+	ForceUtf8            []string
+	TextTypes            []string
+	OutputEncoding       *textenc.Encoding // nil: as is
+	CodepageANSI         *textenc.Encoding
+	CodepageASCII        *textenc.Encoding
+	CodepageMac          *textenc.Encoding
+	CodepageEBCDIC       *textenc.Encoding
+	CodepageCulture      textenc.Culture
+	Authenticate         []string
+	AuthenticateMessage  string
+	AuthenticateRealm    string
+	OpenForLocalIPs      bool
+	HideClientErrors     bool
+	SearchInArchive      bool
+	HideArchiveRedirect  bool
+	ArchiveUrlSuffix     string
+	ShortenArchiveErrors bool
+	ArchiveDateLimit     int
+	Converters           []Converter
+	ManualConvertArgs    []string // [ManualConvertArgs]: arg and arg2 values that /!convert/ accepts
+	UserAgent            string
+	DefaultHostName      string
+	ValidateCertificates bool
+	EditRules            []*EditSet
+	TranslitTable        [][2]string
+	TemporaryDirectory   string
+	DisplayStatusPage    string
+	IpBanList            []netip.Prefix // client addresses that are refused
+	IpWhiteList          []netip.Prefix // when set, only these clients are served
+	UrlBlackList         []HostRule
+	UrlWhiteList         []HostRule
+	// AllowLocalDestinations (Go port): let clients reach loopback,
+	// private, link-local and shared (CGNAT) addresses through the proxy.
+	AllowLocalDestinations bool
+	// LocalDestinationWhiteList (Go port): local ranges that clients can
+	// reach when AllowLocalDestinations is off.
+	LocalDestinationWhiteList []netip.Prefix
+	// MaxBodySize (Go port): the largest body, in bytes, that the proxy
+	// keeps in memory (text to edit, dumps). 0 means no limit.
+	MaxBodySize            int64
 	HostNames              []string
 	UpperProxy             string
 	PAC                    string
@@ -104,23 +114,27 @@ type Config struct {
 	DnsServer string
 
 	// [SecureProxy]
-	SslEnable              bool
-	SslCertificate         string
-	SslPrivateKey          string
-	SslProtocols           []uint16 // versions for clients; SSL 2.0 and 3.0 are retrossl's
-	SslProtocolsSet        bool
-	SslCipherSuites        []uint16
-	SslHashAlgorithm       string   // MD5, SHA1, SHA256, SHA384, SHA512
-	SslHashAlgorithmSet    bool     // given in the configuration
-	SecurityProtocols      []uint16 // TLS versions for fetching from servers
-	SslRootSubject         string
-	SslRootValidAfter      time.Time
-	SslRootValidBefore     time.Time
-	SslCertValidBeforeNow  int
-	SslCertValidAfterNow   int
-	SslSiteCerts           string
-	SslSiteCertGenerator   string
-	AllowNonHttpsCONNECT   bool
+	SslEnable             bool
+	SslCertificate        string
+	SslPrivateKey         string
+	SslProtocols          []uint16 // versions for clients; SSL 2.0 and 3.0 are retrossl's
+	SslProtocolsSet       bool
+	SslCipherSuites       []uint16
+	SslHashAlgorithm      string   // MD5, SHA1, SHA256, SHA384, SHA512
+	SslHashAlgorithmSet   bool     // given in the configuration
+	SecurityProtocols     []uint16 // TLS versions for fetching from servers
+	SslRootSubject        string
+	SslRootValidAfter     time.Time
+	SslRootValidBefore    time.Time
+	SslCertValidBeforeNow int
+	SslCertValidAfterNow  int
+	SslSiteCerts          string
+	SslSiteCertGenerator  string
+	AllowNonHttpsCONNECT  bool
+	// ConnectPorts (Go port): the ports that CONNECT can go to. 443 is
+	// always permitted. nil means DefaultConnectPorts.
+	ConnectPorts           []int
+	ConnectAnyPort         bool // ConnectPorts=*: all ports, as before
 	NonHttpSslServers      []string
 	NonHttpConnectRedirect map[string]string
 	ConnectPassThrough     []string
@@ -202,6 +216,7 @@ func New() *Config {
 		SslCertValidBeforeNow:  -7,
 		SslCertValidAfterNow:   7,
 		AllowNonHttpsCONNECT:   true,
+		MaxBodySize:            DefaultMaxBodySize,
 		NonHttpConnectRedirect: map[string]string{},
 		NonHttpSslDecrypt:      map[string]string{},
 		Vars:                   NewVars(),
@@ -322,6 +337,10 @@ func (c *Config) CodePage(cp string) *textenc.Encoding {
 
 // Expand expands variables in s (global ones, then extra).
 func (c *Config) Expand(s string, extra *Vars) string { return Expand(s, c.Vars, extra) }
+
+// ExpandRuntime expands variables in text made while the proxy runs,
+// without environment variables (see config.ExpandRuntime).
+func (c *Config) ExpandRuntime(s string, extra *Vars) string { return ExpandRuntime(s, c.Vars, extra) }
 
 // configDirs is where WebOne looks for webone.conf and webone.conf.d.
 func defaultConfigDir() string {

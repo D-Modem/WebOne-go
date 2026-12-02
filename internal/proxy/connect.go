@@ -12,6 +12,7 @@ import (
 	"sync"
 
 	"github.com/D-Modem/retrossl"
+	"github.com/D-Modem/webone-go/internal/config"
 	"github.com/D-Modem/webone-go/internal/logx"
 	"github.com/D-Modem/webone-go/internal/rx"
 )
@@ -34,6 +35,11 @@ func (t *transit) connect() {
 		t.sendError(400, "Invalid request. Correct format is <pre>CONNECT example.com:443 HTTP/1.1</pre>")
 		return
 	}
+	if !t.connectPortAllowed(raw) {
+		t.log.Printf(" CONNECT port is not in ConnectPorts: %s", raw)
+		t.onlyHTTPS()
+		return
+	}
 	switch {
 	case rx.AnyMatches(raw, t.cfg.ConnectPassThrough):
 		t.connectPassThrough()
@@ -44,6 +50,30 @@ func (t *transit) connect() {
 	default:
 		t.connectNonHttp(containsAny(strings.ToLower(raw), t.cfg.NonHttpSslServers))
 	}
+}
+
+// connectPortAllowed tells if a CONNECT to raw ("host:port") is
+// permitted by [SecureProxy] ConnectPorts. Targets of [NonHttpSslDecrypt]
+// and [NonHttpConnectRedirect] rules are always permitted, because the
+// configuration gives the server to connect to.
+func (t *transit) connectPortAllowed(raw string) bool {
+	if t.cfg.NonHttpSslDecrypt[raw] != "" {
+		return true
+	}
+	for src := range t.cfg.NonHttpConnectRedirect {
+		if strings.Contains(raw, src) {
+			return true
+		}
+	}
+	_, ps, err := net.SplitHostPort(raw)
+	if err != nil {
+		return false
+	}
+	port, err := strconv.Atoi(ps)
+	if err != nil {
+		return false
+	}
+	return t.cfg.ConnectPortAllowed(port)
 }
 
 // established answers "200 Connection established" and gives the
@@ -186,17 +216,19 @@ func (t *transit) connectNonHttp(useTLS bool) {
 	c := t.established(false)
 	t.log.Printf(">Non-HTTP: %s", target)
 	defer c.Close()
-	if containsAny(target, t.cfg.UrlBlackList) {
+	if config.HostPortListed(target, t.cfg.UrlBlackList) {
 		t.log.Printf(" Blacklisted target, goodbye.")
 		return
 	}
-	if len(t.cfg.UrlWhiteList) > 0 && !containsAny(target, t.cfg.UrlWhiteList) {
+	if len(t.cfg.UrlWhiteList) > 0 && !config.HostPortListed(target, t.cfg.UrlWhiteList) {
 		t.log.Printf(" Non-allowed target, goodbye.")
 		return
 	}
+	dialer := t.s.up.dialer
 	for src, dst := range t.cfg.NonHttpConnectRedirect {
 		if strings.Contains(t.req.RawURL, src) {
 			target = dst
+			dialer = t.s.up.trusted // the configuration names this server
 			t.log.Printf(" Redirect connection to %s.", dst)
 		}
 	}
@@ -216,7 +248,7 @@ func (t *transit) connectNonHttp(useTLS bool) {
 			if len(h.SupportedProtos) == 0 {
 				return nil, nil
 			}
-			if remote, err = t.dialTLS(target, parts[0], h.SupportedProtos); err != nil {
+			if remote, err = t.dialTLS(dialer, target, parts[0], h.SupportedProtos); err != nil {
 				return nil, nil // the handshake ends; the error is told after
 			}
 			cc := base.Clone()
@@ -239,10 +271,10 @@ func (t *transit) connectNonHttp(useTLS bool) {
 		t.log.Printf(" SSL: %s", agreed)
 		c = tc
 		if remote == nil && err == nil {
-			remote, err = t.dialTLS(target, parts[0], nil)
+			remote, err = t.dialTLS(dialer, target, parts[0], nil)
 		}
 	} else {
-		remote, err = t.s.up.dialer.Dial("tcp", target)
+		remote, err = dialer.Dial("tcp", target)
 	}
 	if err != nil {
 		t.log.Printf(" Connection failed: %v.", err)
@@ -272,7 +304,7 @@ func (t *transit) connectDecrypt(server string) {
 	c := t.established(false)
 	defer c.Close()
 	t.log.Printf(">Decrypt: %s", server)
-	remote, err := t.dialTLS(server, host, nil)
+	remote, err := t.dialTLS(t.s.up.trusted, server, host, nil) // the configuration names this server
 	if err != nil {
 		t.log.Printf(" D connection failed: %v.", err)
 		io.WriteString(c, "The proxy server is unable to connect with decryption: "+err.Error()+"\r\n")
@@ -283,9 +315,10 @@ func (t *transit) connectDecrypt(server string) {
 	t.log.Printf(" D connection to %s closed.", t.req.RawURL)
 }
 
-// dialTLS connects to a server over TLS, offering protos in ALPN.
-func (t *transit) dialTLS(addr, host string, protos []string) (net.Conn, error) {
-	raw, err := t.s.up.dialer.Dial("tcp", addr)
+// dialTLS connects to a server over TLS with dialer d, offering protos
+// in ALPN.
+func (t *transit) dialTLS(d *net.Dialer, addr, host string, protos []string) (net.Conn, error) {
+	raw, err := d.Dial("tcp", addr)
 	if err != nil {
 		return nil, err
 	}

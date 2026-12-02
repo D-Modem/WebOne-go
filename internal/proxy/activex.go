@@ -17,8 +17,13 @@ func (t *transit) activexCabURL() string {
 	var clsid, version, mime, lang string
 	var hasCLSID, hasVer, hasMime bool
 	if cl := t.req.Header.Get("Content-Length"); cl != "" && cl != "0" {
-		data, _ := io.ReadAll(t.req.Body)
-		t.req.Body = bytes.NewReader(data)
+		// a codebase search request is small: look at its first 64 KiB
+		data, more, _ := readLimited(t.req.Body, 64<<10)
+		if more {
+			t.req.Body = io.MultiReader(bytes.NewReader(data), t.req.Body)
+		} else {
+			t.req.Body = bytes.NewReader(data)
+		}
 		body := strings.ToUpper(string(data))
 		if g := rx.FindGroups(`CLSID=\{(.*)\}`, body); g != nil {
 			clsid, hasCLSID = g[1], true

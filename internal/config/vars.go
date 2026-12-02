@@ -145,7 +145,17 @@ func replaceFold(s, old, repl string) string {
 //
 // Ported from Program.ExpandMaskedVariables. Unlike the original, $Name is
 // replaced longest name first, so $UrlDomain is not taken for $Url.
-func Expand(s string, global, extra *Vars) string {
+func Expand(s string, global, extra *Vars) string { return expand(s, global, extra, true) }
+
+// ExpandRuntime is Expand for text that is made while the proxy runs and
+// can contain values from clients or servers (internal pages, edit rules,
+// URL masks). It does not use environment variables or "~/", so that the
+// text that goes to a client cannot show them. Use Expand only for values
+// of the configuration file.
+func ExpandRuntime(s string, global, extra *Vars) string { return expand(s, global, extra, false) }
+
+// expand is Expand; withEnv adds environment variables and "~/".
+func expand(s string, global, extra *Vars, withEnv bool) string {
 	if !strings.ContainsAny(s, "%$~") {
 		return s
 	}
@@ -162,6 +172,9 @@ func Expand(s string, global, extra *Vars) string {
 		}
 	}
 	s = replaceVars(s, all, false)
+	if !withEnv {
+		return s
+	}
 
 	env := NewVars()
 	for _, kv := range os.Environ() {
