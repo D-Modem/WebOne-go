@@ -3,3 +3,5 @@
 ssl.crt
 ssl.key
 *.log
+.site/
+site/

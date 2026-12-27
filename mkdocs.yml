@@ -1,0 +1,12 @@
+INHERIT: .site/mkdocs-base.yml
+# The WebOne-go site, https://d-modem.github.io/WebOne-go/: the README and docs/ with
+# the shared theme and workflow of brand (docs/sites.md of brand). The site is
+# built from a copy of docs/ (.site/docs), with the README as the home page.
+site_name: D-Modem WebOne-go
+site_description: "An HTTP proxy in Go that lets old web browsers open modern websites. A port of atauenis/webone"
+site_url: https://d-modem.github.io/WebOne-go/
+repo_url: https://github.com/D-Modem/WebOne-go
+repo_name: D-Modem/WebOne-go
+docs_dir: .site/docs
+extra:
+  repo: WebOne-go
