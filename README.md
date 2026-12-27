@@ -5,9 +5,9 @@
 WebOne-go is a Go port of [WebOne](https://github.com/atauenis/webone), an
 HTTP 1.x proxy for old web browsers, media players and messengers. An old
 browser asks the proxy for an `http://` page. The proxy gets the page
-through modern HTTPS, changes the parts that the browser cannot process,
-converts the text to a code page that the browser can read, and sends the
-page back as HTTP/1.0 or 1.1.
+through modern HTTPS. It changes the parts that the browser cannot process,
+and converts the text to a code page that the browser can read. Then it
+sends the page back as HTTP/1.0 or 1.1.
 
 D-Modem uses the proxy so that callers who dial into the BBS can use the
 web from old machines. The proxy can sign its HTTPS certificates with the
@@ -42,6 +42,19 @@ other safe defaults of this port.
 The [WebOne wiki](https://github.com/atauenis/webone/wiki) documents the
 configuration. That documentation also applies to this port.
 [docs/](docs/README.md) gives the parts that are different in the Go port.
+
+## The D-Modem suite
+
+| Repository | What it is |
+| --- | --- |
+| [D-Modem](https://github.com/D-Modem/D-Modem) | The open V.92 softmodem: dmodemd, libdmodem and the Asterisk, FreeSWITCH and ARI modules |
+| [app](https://github.com/D-Modem/app) | The D-Modem app for Android and iOS: a dial-up modem on a SIP call |
+| [gui](https://github.com/D-Modem/gui) | The D-Modem desktop app for Windows, macOS, Linux and Haiku, with the modem built in |
+| [hardware](https://github.com/D-Modem/hardware) | pico-serial: RP2040 serial adapters and phone-line USB sticks |
+| [login](https://github.com/D-Modem/login) | dmodem-login: the login, menu and LDAP provider for dial-up callers |
+| [bbs](https://github.com/D-Modem/bbs) | A bulletin board for telnet, SSH, TN3270, TN5250 and modem callers |
+| [pbx](https://github.com/D-Modem/pbx) | D-PBX: a telephone system for modems, fax, dial-up providers and bulletin boards |
+| [brand](https://github.com/D-Modem/brand) | Logos, colours, type, the naming guide and the shared website theme |
 
 ## Licence
 

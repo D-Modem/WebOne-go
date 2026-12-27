@@ -8,4 +8,4 @@
 - [Differences from WebOne](differences.md): what is not available, what we fixed, and the new options
 - [Where this comes from](upstream.md): the upstream version, and the files that come from WebOne
 - [Source layout and tests](layout.md)
-- [Documentation style](STYLE.md): the rules for ASD-STE100 Simplified Technical English
+- [Documentation style](STYLE.md): the rules for Simplified Technical English
